@@ -1,0 +1,59 @@
+{
+  "controlTower": {
+    "enabled": true,
+    "groups": [
+      {
+        "id": "social-media",
+        "type": "social-media",
+        "name": "Social Media Agents",
+        "description": "Facebook, Instagram, LinkedIn automation with read-only mode",
+        "agents": ["facebook", "instagram", "linkedin"],
+        "llmProvider": "anthropic",
+        "readOnlyMode": true,
+        "approvalRequired": false,
+        "tags": ["social", "automation", "monitoring"]
+      },
+      {
+        "id": "test",
+        "type": "test",
+        "name": "Test Automation Agents",
+        "description": "Test runner and validation agents",
+        "agents": ["test-runner", "test-validator", "test-reporter"],
+        "llmProvider": "local",
+        "readOnlyMode": false,
+        "approvalRequired": false,
+        "tags": ["testing", "qa", "ci-cd"]
+      },
+      {
+        "id": "enterprise",
+        "type": "enterprise",
+        "name": "Enterprise Integration Agents",
+        "description": "Salesforce, SAP, Workday with human approval",
+        "agents": ["salesforce", "sap", "workday"],
+        "llmProvider": "azure",
+        "readOnlyMode": false,
+        "approvalRequired": true,
+        "tags": ["enterprise", "crm", "erp", "sensitive"]
+      },
+      {
+        "id": "research",
+        "type": "research",
+        "name": "Research & Experimentation",
+        "description": "Experimental agents with mixed LLM providers",
+        "agents": ["rag-agent", "fine-tuned-model", "local-llm-test"],
+        "llmProvider": "local",
+        "readOnlyMode": false,
+        "approvalRequired": false,
+        "tags": ["research", "experimental", "ml"]
+      }
+    ],
+    "approvalQueue": {
+      "enabled": true,
+      "channels": ["whatsapp", "email", "slack"]
+    },
+    "telemetry": {
+      "enabled": true,
+      "logLevel": "info"
+    }
+  }
+}
