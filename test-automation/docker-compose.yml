@@ -1,0 +1,184 @@
+version: '3.8'
+
+# NOTE: Repo Roots Strategy
+# For local pack support with multiple named repo roots:
+# 1. Configure repo roots via Control Tower UI (/api/repo-roots)
+# 2. Update this compose file to mount each root into agent containers
+# 3. Example pattern:
+#    x-repo-roots: &repo_roots
+#      - /Users/user/projects:/workspace/personal:ro
+#      - /Users/user/client-projects:/workspace/client:ro
+# 4. Add *repo_roots to each agent's volumes section
+# 5. Jobs then reference root_id + repo_subdir to select specific repos
+
+services:
+  # MongoDB for Control Tower persistence
+  mongodb:
+    image: mongo:7
+    container_name: test-automation-mongodb
+    # No external port - only accessible within Docker network
+    volumes:
+      - mongodb_data:/data/db
+    networks:
+      - test-automation
+
+  # Control Tower API
+  control-tower-api:
+    build:
+      context: ./containers/control-tower/api
+      dockerfile: Dockerfile
+    container_name: test-automation-api
+    ports:
+      - "2001:3000"
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - SHARED_DIR=/shared
+      - MONGODB_URI=mongodb://mongodb:27017/control-tower
+      - CONTROL_TOWER_SECRETS_MASTER_KEY=${CONTROL_TOWER_SECRETS_MASTER_KEY}
+      - CONTROL_TOWER_INTERNAL_TOKEN=${CONTROL_TOWER_INTERNAL_TOKEN}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./shared:/shared
+      - ./test-cases:/source/test-cases:ro
+    depends_on:
+      - mongodb
+    networks:
+      - test-automation
+
+  # Control Tower UI
+  control-tower-ui:
+    build:
+      context: ./containers/control-tower/ui
+      dockerfile: Dockerfile
+    container_name: test-automation-ui
+    ports:
+      - "8080:80"
+    depends_on:
+      - control-tower-api
+    networks:
+      - test-automation
+
+  # Test Runner Agent
+  test-runner:
+    build:
+      context: ./containers/test-runner
+      dockerfile: Dockerfile
+    container_name: test-automation-runner
+    environment:
+      - NODE_ENV=production
+      - AGENT_ID=test-runner-001
+      - SHARED_DIR=/shared
+      - SOURCE_DIR=/source
+      - TARGET_URL=http://host.docker.internal:3000
+      - STATUS_PORT=3001
+    volumes:
+      - ./shared:/shared
+      - ./test-cases:/source/test-cases:ro
+      - ../src:/source/src:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - test-automation
+
+  # Investigation Agent
+  investigation-agent:
+    build:
+      context: ./containers/investigation-agent
+      dockerfile: Dockerfile
+    container_name: test-automation-investigator
+    environment:
+      - NODE_ENV=production
+      - AGENT_ID=investigation-agent-001
+      - SHARED_DIR=/shared
+      - SOURCE_DIR=/source
+      - STATUS_PORT=3002
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+    volumes:
+      - ./shared:/shared
+      - ../src:/source/src:ro
+    networks:
+      - test-automation
+
+  # ─── Social Media Agents ───────────────────────────────────────────────────
+
+  # Facebook Agent Sidecar
+  facebook-agent:
+    build:
+      context: ./containers/social-media-agent
+      dockerfile: Dockerfile
+    container_name: test-automation-facebook
+    environment:
+      - AGENT_ID=facebook-001
+      - AGENT_PLATFORM=facebook
+      - SHARED_DIR=/shared
+      - GATEWAY_HOST=host.docker.internal
+      - GATEWAY_PORT=18791
+      - CONTROL_TOWER_API=http://control-tower-api:3000
+      - MOLTBOT_READONLY=true
+      - STATUS_PORT=3011
+    volumes:
+      - ./shared:/shared
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      - control-tower-api
+    networks:
+      - test-automation
+
+  # Instagram Agent Sidecar
+  instagram-agent:
+    build:
+      context: ./containers/social-media-agent
+      dockerfile: Dockerfile
+    container_name: test-automation-instagram
+    environment:
+      - AGENT_ID=instagram-001
+      - AGENT_PLATFORM=instagram
+      - SHARED_DIR=/shared
+      - GATEWAY_HOST=host.docker.internal
+      - GATEWAY_PORT=18792
+      - CONTROL_TOWER_API=http://control-tower-api:3000
+      - MOLTBOT_READONLY=true
+      - STATUS_PORT=3012
+    volumes:
+      - ./shared:/shared
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      - control-tower-api
+    networks:
+      - test-automation
+
+  # LinkedIn Agent Sidecar
+  linkedin-agent:
+    build:
+      context: ./containers/social-media-agent
+      dockerfile: Dockerfile
+    container_name: test-automation-linkedin
+    environment:
+      - AGENT_ID=linkedin-001
+      - AGENT_PLATFORM=linkedin
+      - SHARED_DIR=/shared
+      - GATEWAY_HOST=host.docker.internal
+      - GATEWAY_PORT=18789
+      - CONTROL_TOWER_API=http://control-tower-api:3000
+      - MOLTBOT_READONLY=false
+      - STATUS_PORT=3013
+    volumes:
+      - ./shared:/shared
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      - control-tower-api
+    networks:
+      - test-automation
+
+volumes:
+  mongodb_data:
+
+
+networks:
+  test-automation:
+    driver: bridge
